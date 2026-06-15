@@ -44,7 +44,7 @@ jobs:
         from huggingface_hub import HfApi, create_repo
         
         token = os.getenv('HF_TOKEN')
-        repo_id = 'JorgeSL2011/LumiROM-Bases' # <- Cambia esto si tu usuario es diferente
+        repo_id = 'Joseph2011/Firmware' # <- Cambia esto si tu usuario es diferente
         
         try:
             create_repo(repo_id=repo_id, token=token, repo_type='dataset', private=False)
