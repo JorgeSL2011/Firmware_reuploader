@@ -1,0 +1,65 @@
+name: 🚀 Clonar Super.img a Hugging Face
+
+on:
+  workflow_dispatch: # Te permite activar la descarga manualmente con un botón desde la pestaña Actions
+
+jobs:
+  clone_firmware:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: ⚙️ Maximizar Espacio en Disco del Runner
+      # Los runners por defecto tienen ~30GB libres. Tu super pesa 11.3GB, necesitamos espacio para descargar y mover.
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/powershell
+        sudo apt-get clean
+        echo "✅ Espacio optimizado para archivos pesados."
+
+    - name: 📥 Descargar Super.img desde GoFile
+      run: |
+        mkdir -p workspace_fw
+        echo "- Iniciando descarga de la mina de gigas..."
+        # Usamos aria2c con 16 conexiones simultáneas para exprimir el servidor de GoFile
+        sudo apt-get update && sudo apt-get install -y aria2
+        aria2c -x 16 -s 16 -k 5M -d "workspace_fw" -o "super.img" \
+          --allow-overwrite=true --auto-file-renaming=false \
+          "https://store-eu-par-7.gofile.io/download/web/a9f1b4aa-6e23-4a91-8ec4-ec9b3e253943/super.img"
+        
+        echo "- ✅ Descarga completada en el Runner."
+        ls -lh workspace_fw/super.img
+
+    - name: 🛠️ Instalar Hugging Face CLI
+      run: |
+        pip install --upgrade huggingface_hub
+        echo "✅ Cliente de Hugging Face listo."
+
+    - name: 📤 Subir archivo a Hugging Face
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      run: |
+        # Reemplaza 'JorgeSL2011' por tu usuario de Hugging Face y 'LumiROM-Bases' por el nombre de repositorio que quieras
+        # El script CREARÁ el repositorio automáticamente si no existe en tu cuenta de HF.
+        python3 -c "
+        import os
+        from huggingface_hub import HfApi, create_repo
+        
+        token = os.getenv('HF_TOKEN')
+        repo_id = 'JorgeSL2011/LumiROM-Bases' # <- Cambia esto si tu usuario es diferente
+        
+        try:
+            create_repo(repo_id=repo_id, token=token, repo_type='dataset', private=False)
+            print('- Repositorio creado en Hugging Face.')
+        except Exception as e:
+            print('- El repositorio ya existía o se saltó la creación.')
+            
+        api = HfApi(token=token)
+        print('- Iniciando subida de 11.3 GB a Hugging Face (Velocidad de servidor)...')
+        
+        api.upload_file(
+            path_or_fileobj='workspace_fw/super.img',
+            path_in_repo='super.img',
+            repo_id=repo_id,
+            repo_type='dataset'
+        )
+        print('- 🎉 ¡Subida completada con éxito!')
+        "
